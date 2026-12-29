@@ -702,8 +702,8 @@ export class PixelManipulator<T> {
             this.pixelCounts[currentPixId] += 1
           }
           if (typeof elm.deadCell !== "undefined") {
-            const UPDATED_SIZE = 8 // TODO: this is a guess. document this better, or rewrite this.
-            typedUpdatedDead[currentPixId] ??= new Uint8Array(Math.ceil((w * h) / UPDATED_SIZE));
+            const BITS_PER_BYTE = 8
+            typedUpdatedDead[currentPixId] ??= new Uint8Array(Math.ceil((w * h) / BITS_PER_BYTE));
             elm.hitbox.forEach(pixel => {
               // We are looping, so it can't be null. Eslint doesn't like non-null assertions, so we must do this.
               const hblocStupidFallback: Location = {
@@ -711,10 +711,12 @@ export class PixelManipulator<T> {
                 y: y + pixel.y
               }
               const hbLoc: Location = this.locationBoundsCheck(hblocStupidFallback) ?? hblocStupidFallback;
-              const index = Math.floor(_renderers.location2Index(hbLoc, w) / UPDATED_SIZE)
+              // Rows are packed without padding, so a byte can span two rows.
+              const cellIndex = _renderers.location2Index(hbLoc, w)
+              const index = Math.floor(cellIndex / BITS_PER_BYTE)
               const { [currentPixId]: { [index]: oldValue } } = typedUpdatedDead
               // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- SMALLEST_BINARY_DIGIT
-              const bitMask = 1 << (hbLoc.x % UPDATED_SIZE)
+              const bitMask = 1 << (cellIndex % BITS_PER_BYTE)
               // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- compare to zero
               if ((oldValue & bitMask) !== 0) { return }
               // I timed it, and confirmOldElm is slower than all the math above.
